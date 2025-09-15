@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Study Tracker — Smart Timer with Camera</title>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&family=Space+Grotesk:wght@400;600&family=Rock+Salt&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg: #ffffff;
+      --card: #f7f7f8;
+      --text: #111827;
+      --muted: #6b7280;
+      --accent: #111827;
+      --accent-2: #374151;
+      --glass: rgba(255,255,255,0.6);
+      --glass-border: rgba(0,0,0,0.06);
+      --timer-font: 'Space Grotesk', Inter, sans-serif;
+      --ui-font: 'Inter', sans-serif;
+    }
+
+    /* Themes (variables will be replaced) */
+    body{
+      margin:0;
+      font-family:var(--ui-font);
+      background:var(--bg);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+    }
+
+    .app {
+      max-width:1200px;
+      margin:24px auto;
+      padding:20px;
+      display:grid;
+      gap:18px;
+      grid-template-columns: 1fr 380px;
+    }
+
+    .header {
+      grid-column: 1 / -1;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+    }
+
+    .brand {
+      display:flex;
+      gap:12px;
+      align-items:center;
+    }
+
+    .logo {
+      width:48px;height:48px;border-radius:10px;
+      display:flex;align-items:center;justify-content:center;
+      font-weight:700;color:var(--bg);background:var(--accent);
+      box-shadow: 0 6px 20px rgba(16,24,40,0.08);
+      font-family:var(--timer-font);
+    }
+
+    h1 { margin:0;font-size:18px;font-weight:700 }
+    .sub { color:var(--muted); font-size:13px }
+
+    .controls-top {
+      display:flex;gap:10px;align-items:center;
+    }
+
+    .card {
+      background:var(--card);
+      border-radius:12px;
+      padding:16px;
+      box-shadow: 0 6px 30px rgba(16,24,40,0.04);
+      border:1px solid rgba(16,24,40,0.03);
+    }
+
+    .main {
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+
+    .timer-area {
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      padding:28px;
+      border-radius:12px;
+      min-height:260px;
+      position:relative;
+      overflow:hidden;
+    }
+
+    .timer-display {
+      font-family: var(--timer-font);
+      font-size:72px;
+      letter-spacing:1px;
+      font-weight:700;
+      margin:6px 0;
+      color:var(--accent);
+      text-align:center;
+    }
+
+    .small {
+      font-size:14px;color:var(--muted);
+    }
+
+    .timer-controls { display:flex; gap:12px; margin-top:12px; flex-wrap:wrap; justify-content:center }
+    button.btn {
+      padding:10px 16px;border-radius:10px;border:0;cursor:pointer;font-weight:600;
+      background:var(--accent); color:var(--bg);
+      box-shadow: 0 8px 20px rgba(2,6,23,0.06);
+    }
+    button.ghost { background:transparent;color:var(--accent);border:1px solid rgba(0,0,0,0.06) }
+
+    /* camera preview */
+    .camera {
+      position:absolute;
+      right:16px;top:16px;
+      width:140px;height:100px;border-radius:8px;overflow:hidden;
+      border:1px solid rgba(0,0,0,0.06);background:#000;
+      display:flex;align-items:center;justify-content:center;
+      box-shadow: 0 8px 20px rgba(2,6,23,0.08);
+    }
+    .camera video { width:100%; height:100%; object-fit:cover }
+
+    /* analytics grid */
+    .analytics {
+      display:grid;grid-template-columns:repeat(4,1fr);gap:12px;
+    }
+    .stat {
+      padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);
+      text-align:center;
+    }
+    .stat h3 { margin:0;font-size:14px;color:var(--muted) }
+    .stat p { margin:6px 0 0;font-size:18px;font-weight:700;color:var(--accent) }
+
+    /* session log sidebar */
+    .sidebar {
+      display:flex;flex-direction:column;gap:12px;
+      position:relative;
+    }
+    .sidebar .panel {
+      overflow:auto;max-height:56vh;padding:10px;
+    }
+    table {
+      width:100%; border-collapse:collapse; font-size:13px;
+    }
+    table th, table td { text-align:left;padding:8px;border-bottom:1px solid rgba(0,0,0,0.04) }
+    table th { font-size:12px;color:var(--muted) }
+
+    .theme-select { padding:8px;border-radius:8px;border:1px solid rgba(0,0,0,0.06) }
+
+    .footer {
+      grid-column:1/-1;
+      display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;
+      color:var(--muted);
+    }
+
+    /* responsive */
+    @media (max-width:980px){
+      .app { grid-template-columns: 1fr; padding:12px }
+      .camera { right:12px; top:auto; bottom:12px; opacity:0.92 }
+      .analytics { grid-template-columns:repeat(2,1fr) }
+    }
+
+    /* --- THEME VARIANTS (classes applied to body) --- */
+    /* Minimal White & Black - default already set */
+
+    body.dark-neon {
+      --bg:#05060a; --card: rgba(8,10,18,0.5); --text:#e6eef8; --muted:#98a8d1; --accent:#0ff; --accent-2:#7df2ff; --glass:rgba(255,255,255,0.04);
+      background:linear-gradient(180deg,#020205,#070718);
+    }
+
+    body.nature-green {
+      --bg:linear-gradient(180deg,#f2fbf6,#e9f7ee); --card:#ffffff; --text:#0f3d20; --muted:#2f6b45; --accent:#1f9d59; --accent-2:#2f7a4a;
+    }
+    body.ocean-blue {
+      --bg:linear-gradient(180deg,#e8f6ff,#eaf3ff); --card:#ffffff; --text:#07314a; --muted:#2d6b89; --accent:#0b8bd6; --accent-2:#025d9c;
+    }
+    body.futuristic {
+      --bg:#05060a; --card:rgba(6,6,8,0.6); --text:#e6f0ff; --muted:#9fb7ff; --accent:#8b3cff; --accent-2:#ff33cc;
+      background-image: radial-gradient( circle at 10% 20%, rgba(139,60,255,0.06), transparent 0%),
+                        radial-gradient( circle at 80% 70%, rgba(255,51,204,0.04), transparent 0%);
+    }
+    body.pomodoro {
+      --bg: #fff7f7; --card:#fff; --text:#2b1111; --muted:#8c3b3b; --accent:#d33b3b; --accent-2:#8b0000;
+    }
+    body.notebook {
+      --bg: #fbf9f1; --card:#fff; --text:#2b2b2b; --muted:#555; --accent:#222; background-image: linear-gradient(transparent 36px, rgba(200,200,200,0.08) 36px);
+    }
+    body.cafe {
+      --bg: linear-gradient(180deg,#fff6ee,#f6efe9); --card:#fff7f2; --text:#3b2f2f; --muted:#6b5448; --accent:#5b3a29;
+    }
+    body.galaxy {
+      --bg: linear-gradient(180deg,#0b0326,#1b0638); --card: rgba(255,255,255,0.02); --text:#e8dfff; --muted:#b6a3d9; --accent:#ab76ff;
+      background-image: radial-gradient(2px 2px at 10% 20%, rgba(255,255,255,0.06), transparent), radial-gradient(2px 2px at 60% 80%, rgba(255,255,255,0.04), transparent);
+    }
+    body.ai-glass {
+      --bg:linear-gradient(180deg, rgba(245,246,250,1), rgba(235,241,249,1));
+      --card: rgba(255,255,255,0.6); --text:#07203f; --muted:#33506b; --accent:#0b66ff; --glass: rgba(255,255,255,0.5);
+      backdrop-filter: blur(6px);
+    }
+
+    /* neon timer for dark mode */
+    body.dark-neon .timer-display { text-shadow: 0 6px 30px rgba(0,255,255,0.08), 0 0 18px rgba(63,255,255,0.06) }
+
+    /* futuristic/glow fonts */
+    .quote { font-family: 'Rock Salt', cursive; font-size:14px; color:var(--muted) }
+
+    /* chart canvas */
+    .chartcard { padding:12px; border-radius:10px; min-height:120px; display:flex;flex-direction:column; gap:8px; align-items:stretch }
+    canvas { width:100%!important; height:140px!important; border-radius:8px; background:transparent; }
+  </style>
+</head>
+<body class="">
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <div class="logo">ST</div>
+        <div>
+          <h1>Study Tracker</h1>
+          <div class="sub">Smart camera-aware study timer</div>
+        </div>
+      </div>
+
+      <div class="controls-top">
+        <select id="themeSelect" class="theme-select" title="Choose theme">
+          <option value="">Minimal White & Black</option>
+          <option value="dark-neon">Dark Mode Neon</option>
+          <option value="nature-green">Nature Green</option>
+          <option value="ocean-blue">Ocean Blue</option>
+          <option value="futuristic">Futuristic Tech</option>
+          <option value="pomodoro">Pomodoro Red</option>
+          <option value="notebook">Notebook Paper</option>
+          <option value="cafe">Study Café</option>
+          <option value="galaxy">Galaxy Purple</option>
+          <option value="ai-glass">AI Glassmorphism</option>
+        </select>
+
+        <select id="presetDuration" class="theme-select" title="Quick set timer">
+          <option value="1500">25:00 (Pomodoro)</option>
+          <option value="3600">60:00</option>
+          <option value="1800">30:00</option>
+          <option value="2700">45:00</option>
+          <option value="300">5:00 (micro session)</option>
+        </select>
+
+        <button id="downloadJSON" class="btn">Download JSON</button>
+        <button id="downloadCSV" class="btn">Export CSV</button>
+      </div>
+    </div>
+
+    <!-- Main column -->
+    <div class="main">
+      <div class="card timer-area" id="timerCard">
+        <div class="camera" title="Camera preview (small)">
+          <video id="cameraVideo" autoplay muted playsinline></video>
+        </div>
+
+        <div style="text-align:center">
+          <div class="small" id="presenceStatus">Detecting camera & presence...</div>
+          <div class="timer-display" id="timerDisplay">25:00</div>
+          <div class="small">Session: <span id="sessionState">Ready</span></div>
+        </div>
+
+        <div class="timer-controls">
+          <button id="startBtn" class="btn">Start</button>
+          <button id="pauseBtn" class="btn ghost">Pause</button>
+          <button id="resetBtn" class="btn ghost">Reset</button>
+          <button id="markBreakBtn" class="btn ghost">Start Break</button>
+          <button id="quoteBtn" class="btn ghost">New Quote</button>
+        </div>
+
+        <div style="margin-top:8px; width:100%; display:flex; gap:12px; justify-content:center;">
+          <div style="text-align:center;">
+            <div class="small">Today</div>
+            <strong id="todayTotal">0m</strong>
+          </div>
+          <div style="text-align:center;">
+            <div class="small">Sessions</div>
+            <strong id="todaySessions">0</strong>
+          </div>
+          <div style="text-align:center;">
+            <div class="small">Longest</div>
+            <strong id="longestSession">0m</strong>
+          </div>
+          <div style="text-align:center;">
+            <div class="small">Break ratio</div>
+            <strong id="breakRatio">0%</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <h3 style="margin:0">Weekly Progress</h3>
+          <div class="small">Last 7 days</div>
+        </div>
+        <div class="chartcard">
+          <canvas id="weekChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Motivational Quote</h3>
+        <div class="quote" id="quoteText">"Consistency is what transforms average into excellence."</div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Auto-save & Data</h3>
+        <div class="small">Data is auto-saved to your browser. You can download session logs as JSON or CSV.</div>
+        <div style="margin-top:12px; display:flex;gap:8px;">
+          <button id="importJSONBtn" class="btn ghost">Import JSON</button>
+          <input type="file" id="importFile" style="display:none" accept=".json" />
+          <button id="clearDataBtn" class="btn ghost">Clear Local Data</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="card panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 style="margin:0">Session Logs</h3>
+          <div class="small">All sessions (local)</div>
+        </div>
+
+        <div style="margin-top:8px;overflow:auto;">
+          <table id="logsTable">
+            <thead>
+              <tr><th>Date</th><th>Start</th><th>End</th><th>Duration</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Quick Analytics</h3>
+        <div style="margin-top:10px;">
+          <div class="analytics" id="analyticsGrid">
+            <div class="stat"><h3>Today (min)</h3><p id="statToday">0</p></div>
+            <div class="stat"><h3>Sessions</h3><p id="statSessions">0</p></div>
+            <div class="stat"><h3>Longest (min)</h3><p id="statLongest">0</p></div>
+            <div class="stat"><h3>Break Ratio</h3><p id="statBreak">0%</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Camera & Detection</h3>
+        <div class="small" style="margin-top:6px">Status: <span id="cameraState">Stopped</span></div>
+        <div style="margin-top:8px; display:flex;gap:8px;">
+          <button id="restartCamera" class="btn ghost">Restart Camera</button>
+          <button id="toggleDetect" class="btn ghost">Toggle Detection</button>
+        </div>
+
+        <div style="margin-top:10px;">
+          <label class="small">Timer on presence: <input type="checkbox" id="presenceToggle" checked /></label>
+        </div>
+      </div>
+    </aside>
+
+    <div class="footer">
+      <div class="small">Built with ❤️ — Camera-aware Study Timer.</div>
+      <div class="small">Made for productivity • Responsive • Local-only storage</div>
+    </div>
+  </div>
+
+<script>
+/*
+  Study Tracker - single-file app
+  - Uses FaceDetector API when present, else falls back to pixel-change detection
+  - Timer auto-starts when presence detected; pauses when absent
+  - Session logs saved to localStorage; export JSON/CSV
+  - 10 themes selectable via dropdown
+  - Weekly chart (canvas) displays aggregated daily study minutes last 7 days
+*/
+
+/* ---------- Config & State ---------- */
+const DEFAULT_DURATION = 25 * 60; // seconds
+let duration = DEFAULT_DURATION;    // countdown length when "start" pressed
+let remaining = duration;
+let timerInterval = null;
+let inSession = false; // whether a study session is currently active
+let sessionStart = null;
+let breakMode = false;
+let breakTime = 0;
+let currentSessionDurationSoFar = 0;
+
+const state = {
+  sessions: [], // {startISO, endISO, durationSec, isBreak}
+  // analytics cached
+  prefs: {
+    theme: '',
+    presenceToggle: true
+  }
+};
+
+/* ---------- DOM ---------- */
+const timerDisplay = document.getElementById('timerDisplay');
+const startBtn = document.getElementById('startBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const resetBtn = document.getElementById('resetBtn');
+const markBreakBtn = document.getElementById('markBreakBtn');
+const quoteBtn = document.getElementById('quoteBtn');
+const presenceStatus = document.getElementById('presenceStatus');
+const sessionState = document.getElementById('sessionState');
+const todayTotalEl = document.getElementById('todayTotal');
+const todaySessionsEl = document.getElementById('todaySessions');
+const longestSessionEl = document.getElementById('longestSession');
+const breakRatioEl = document.getElementById('breakRatio');
+const logsTbody = document.querySelector('#logsTable tbody');
+const statToday = document.getElementById('statToday');
+const statSessions = document.getElementById('statSessions');
+const statLongest = document.getElementById('statLongest');
+const statBreak = document.getElementById('statBreak');
+
+const themeSelect = document.getElementById('themeSelect');
+const presetDuration = document.getElementById('presetDuration');
+const downloadJSON = document.getElementById('downloadJSON');
+const downloadCSV = document.getElementById('downloadCSV');
+const importJSONBtn = document.getElementById('importJSONBtn');
+const importFile = document.getElementById('importFile');
+const clearDataBtn = document.getElementById('clearDataBtn');
+
+const cameraVideo = document.getElementById('cameraVideo');
+const cameraStateEl = document.getElementById('cameraState');
+const restartCamera = document.getElementById('restartCamera');
+const toggleDetect = document.getElementById('toggleDetect');
+const presenceToggle = document.getElementById('presenceToggle');
+const weekChartCanvas = document.getElementById('weekChart');
+const quoteText = document.getElementById('quoteText');
+
+/* ---------- Quotes ---------- */
+const quotes = [
+  "Consistency beats intensity. Study a little each day.",
+  "Start where you are. Use what you have. Do what you can.",
+  "Focus on progress, not perfection.",
+  "Little by little, day by day.",
+  "Don’t stop when you’re tired. Stop when you’re done.",
+  "The expert in anything was once a beginner.",
+  "Make it a habit more than a chore.",
+  "Practice beats theory when theory isn't practiced.",
+  "You don’t have to be great to start, but you have to start to be great.",
+  "Small steps each day lead to big results."
+];
+
+/* ---------- Camera & Detection ---------- */
+let stream = null;
+let faceDetector = null;
+let detectionEnabled = true;
+let fallbackPrevFrame = null;
+let presence = false;
+let lastPresenceChange = Date.now();
+let presenceLostSince = null;
+const PRESENCE_ABSENCE_TIMEOUT = 3000; // ms before pausing when absence detected
+
+async function initCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    cameraVideo.srcObject = stream;
+    cameraStateEl.textContent = 'Camera started';
+    presenceStatus.textContent = 'Detecting presence…';
+    // try to create FaceDetector (may be available in some browsers)
+    if ('FaceDetector' in window) {
+      try {
+        faceDetector = new FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+        console.log('Using FaceDetector API');
+      } catch (e) {
+        faceDetector = null;
+      }
+    } else {
+      faceDetector = null;
+    }
+    startDetectionLoop();
+  } catch (e) {
+    cameraStateEl.textContent = 'Camera permission denied or unavailable';
+    presenceStatus.textContent = 'Camera unavailable — you can use manual controls';
+    console.warn('camera init failed', e);
+  }
+}
+
+async function startDetectionLoop() {
+  if (!stream || !detectionEnabled) return;
+  const video = cameraVideo;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+
+  const detectFrame = async () => {
+    if (!detectionEnabled) {
+      requestAnimationFrame(detectFrame);
+      return;
+    }
+    if (video.readyState < 2) {
+      requestAnimationFrame(detectFrame);
+      return;
+    }
+
+    // FaceDetector approach:
+    if (faceDetector) {
+      try {
+        const faces = await faceDetector.detect(video);
+        const found = faces && faces.length > 0;
+        setPresence(found, 'faceAPI');
+      } catch (e) {
+        // On errors, fallback to pixel-change
+        await pixelFallback();
+      }
+    } else {
+      await pixelFallback();
+    }
+
+    requestAnimationFrame(detectFrame);
+  };
+
+  async function pixelFallback() {
+    // draw small central area and compute average luminance; compare to previous
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return;
+    const w = 160, h = 120;
+    canvas.width = w; canvas.height = h;
+    const sx = Math.max(0, Math.floor((vw - w) / 2));
+    const sy = Math.max(0, Math.floor((vh - h) / 2));
+    ctx.drawImage(video, sx, sy, w, h, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      // luminance
+      sum += 0.2126*data[i] + 0.7152*data[i+1] + 0.0722*data[i+2];
+    }
+    const avg = sum / (w * h);
+    if (fallbackPrevFrame == null) fallbackPrevFrame = avg;
+    const diff = Math.abs(avg - fallbackPrevFrame);
+    fallbackPrevFrame = avg;
+    // If central area shows enough difference OR average luminance above threshold, assume presence.
+    // This is a heuristic: user should be reasonably centered for best results.
+    const found = diff > 2 || avg > 20 && avg < 230; // broad condition
+    setPresence(found, 'pixelFallback');
+  }
+
+  detectFrame();
+}
+
+function setPresence(found, method='') {
+  const prev = presence;
+  presence = found;
+  if (found) {
+    presenceStatus.textContent = 'Presence detected (' + method + ')';
+    lastPresenceChange = Date.now();
+    presenceLostSince = null;
+    if (!prev) {
+      // transitioned to present
+      if (presenceToggle.checked) handlePresenceDetected();
+    }
+  } else {
+    // not found
+    const now = Date.now();
+    // start absence timer
+    if (!presenceLostSince) presenceLostSince = now;
+    const elapsed = now - presenceLostSince;
+    presenceStatus.textContent = 'No presence detected';
+    if (prev && elapsed >= PRESENCE_ABSENCE_TIMEOUT) {
+      if (presenceToggle.checked) handlePresenceLost();
+    }
+  }
+}
+
+/* ---------- Timer Logic ---------- */
+function formatTime(sec) {
+  if (sec < 0) sec = 0;
+  const mm = Math.floor(sec / 60).toString().padStart(2,'0');
+  const ss = Math.floor(sec % 60).toString().padStart(2,'0');
+  return `${mm}:${ss}`;
+}
+
+function updateDisplay() {
+  timerDisplay.textContent = formatTime(remaining);
+}
+
+function startTimer(auto=false) {
+  if (timerInterval) return;
+  if (!inSession) {
+    // begin a new session
+    sessionStart = new Date();
+    inSession = true;
+    breakMode = false;
+    currentSessionDurationSoFar = 0;
+    sessionState.textContent = 'Studying';
+  } else {
+    sessionState.textContent = breakMode ? 'On break' : 'Studying';
+  }
+  timerInterval = setInterval(() => {
+    remaining--;
+    currentSessionDurationSoFar++;
+    updateDisplay();
+    if (remaining <= 0) {
+      // session complete
+      clearInterval(timerInterval); timerInterval = null;
+      endSession();
+    }
+  }, 1000);
+  startBtn.disabled = true;
+  pauseBtn.disabled = false;
+  sessionState.textContent = (breakMode ? 'Break' : 'Studying');
+}
+
+function pauseTimer(manual=true) {
+  if (timerInterval) {
+    clearInterval(timerInterval); timerInterval = null;
+  }
+  if (inSession && manual) {
+    // end the session as paused (we record session if it has time)
+    maybeCloseSession(false);
+  }
+  startBtn.disabled = false;
+  pauseBtn.disabled = true;
+  sessionState.textContent = 'Paused';
+}
+
+function resetTimer() {
+  pauseTimer();
+  remaining = duration;
+  updateDisplay();
+  inSession = false;
+  sessionStart = null;
+  sessionState.textContent = 'Ready';
+}
+
+function endSession() {
+  // mark session end and save
+  const endTime = new Date();
+  const seconds = currentSessionDurationSoFar;
+  if (sessionStart && seconds > 0) {
+    const entry = {
+      startISO: sessionStart.toISOString(),
+      endISO: endTime.toISOString(),
+      durationSec: seconds,
+      isBreak: breakMode ? true : false
+    };
+    state.sessions.push(entry);
+    saveState();
+    refreshUI();
+  }
+  inSession = false;
+  sessionStart = null;
+  currentSessionDurationSoFar = 0;
+  remaining = duration;
+  updateDisplay();
+  sessionState.textContent = 'Ready';
+}
+
+/* Called when we pause but want to save partial session if long enough */
+function maybeCloseSession(forceSave) {
+  if (inSession && currentSessionDurationSoFar > 3) {
+    const endTime = new Date();
+    const entry = {
+      startISO: sessionStart.toISOString(),
+      endISO: endTime.toISOString(),
+      durationSec: currentSessionDurationSoFar,
+      isBreak: breakMode ? true : false
+    };
+    state.sessions.push(entry);
+    saveState();
+    refreshUI();
+  }
+  inSession = false;
+  sessionStart = null;
+  currentSessionDurationSoFar = 0;
+}
+
+/* Called when presence is detected */
+function handlePresenceDetected() {
+  // auto-start timer if not running
+  if (!inSession && !timerInterval) {
+    // automatically start the timer
+    startTimer(true);
+  } else if (!timerInterval && inSession) {
+    // resume if paused
+    startTimer(true);
+  } else {
+    // already running
+  }
+}
+
+/* Called when presence is lost */
+function handlePresenceLost() {
+  // pause timer automatically and save session
+  if (timerInterval) {
+    // pause and record
+    pauseTimer(false);
+    maybeCloseSession(true);
+  }
+}
+
+/* ---------- Session & Analytics ---------- */
+function loadState() {
+  const raw = localStorage.getItem('study-tracker-state');
+  if (raw) {
+    try {
+      const obj = JSON.parse(raw);
+      Object.assign(state, obj);
+      if (!state.prefs) state.prefs = {};
+      // restore prefs
+      if (state.prefs.theme) {
+        themeSelect.value = state.prefs.theme;
+        applyTheme(state.prefs.theme);
+      }
+      presenceToggle.checked = state.prefs.presenceToggle !== false;
+    } catch (e) {
+      console.warn('failed to parse state', e);
+    }
+  }
+}
+
+function saveState() {
+  // prune very old entries if needed (not necessary but keep reasonable)
+  try {
+    localStorage.setItem('study-tracker-state', JSON.stringify(state));
+  } catch (e) {
+    console.warn('save failed', e);
+  }
+}
+
+function refreshUI() {
+  // Rebuild logs table
+  logsTbody.innerHTML = '';
+  // sort sessions descending
+  const sessions = state.sessions.slice().sort((a,b)=> new Date(b.startISO)-new Date(a.startISO));
+  for (const s of sessions) {
+    const tr = document.createElement('tr');
+    const d = new Date(s.startISO);
+    const start = new Date(s.startISO);
+    const end = new Date(s.endISO);
+    const duration = s.durationSec;
+    tr.innerHTML = `<td>${d.toLocaleDateString()}</td><td>${start.toLocaleTimeString()}</td><td>${end.toLocaleTimeString()}</td><td>${formatDuration(duration)}</td>`;
+    logsTbody.appendChild(tr);
+  }
+
+  // Compute analytics for today & longest etc.
+  const today = new Date();
+  const todayStr = today.toISOString().slice(0,10);
+  let totalToday = 0;
+  let sessionsToday = 0;
+  let longest = 0;
+  let totalBreak = 0;
+  let totalStudy = 0;
+  for (const s of state.sessions) {
+    const start = s.startISO.slice(0,10);
+    if (start === todayStr) {
+      totalToday += s.durationSec;
+      sessionsToday++;
+    }
+    if (s.durationSec > longest) longest = s.durationSec;
+    if (s.isBreak) totalBreak += s.durationSec; else totalStudy += s.durationSec;
+  }
+
+  todayTotalEl.textContent = `${Math.round(totalToday/60)}m`;
+  todaySessionsEl.textContent = `${sessionsToday}`;
+  longestSessionEl.textContent = `${Math.round(longest/60)}m`;
+  const ratio = (totalBreak + totalStudy) ? Math.round((totalBreak / (totalBreak + totalStudy)) * 100) : 0;
+  breakRatioEl.textContent = `${ratio}%`;
+
+  statToday.textContent = `${Math.round(totalToday/60)}`;
+  statSessions.textContent = `${sessionsToday}`;
+  statLongest.textContent = `${Math.round(longest/60)}`;
+  statBreak.textContent = `${ratio}%`;
+
+  // redraw chart
+  drawWeeklyChart();
+}
+
+function formatDuration(sec) {
+  const h = Math.floor(sec/3600);
+  const m = Math.floor((sec%3600)/60);
+  const s = sec % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+/* ---------- Chart (simple canvas chart) ---------- */
+function drawWeeklyChart() {
+  const ctx = weekChartCanvas.getContext('2d');
+  const days = [];
+  const values = [];
+  const today = new Date();
+  for (let i=6;i>=0;i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const key = d.toISOString().slice(0,10);
+    days.push(d.toLocaleDateString(undefined,{weekday:'short'}));
+    let total = 0;
+    for (const s of state.sessions) {
+      if (s.startISO.slice(0,10) === key && !s.isBreak) total += s.durationSec;
+    }
+    values.push(total / 60); // minutes
+  }
+
+  // clear
+  weekChartCanvas.width = weekChartCanvas.clientWidth * devicePixelRatio;
+  weekChartCanvas.height = weekChartCanvas.clientHeight * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  // clear rectangle
+  ctx.clearRect(0,0,weekChartCanvas.clientWidth, weekChartCanvas.clientHeight);
+  // draw bars
+  const w = weekChartCanvas.clientWidth;
+  const h = weekChartCanvas.clientHeight;
+  const padding = 20;
+  const barW = (w - padding*2) / values.length * 0.6;
+  const maxVal = Math.max(...values, 30);
+  ctx.fillStyle = 'rgba(0,0,0,0.06)';
+  ctx.textAlign = 'center';
+  ctx.font = '12px Inter';
+  for (let i=0;i<values.length;i++) {
+    const x = padding + i * ((w - padding*2) / values.length) + ((w - padding*2) / values.length - barW)/2;
+    const barH = (values[i] / maxVal) * (h - 40);
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--accent') || '#111827';
+    ctx.fillRect(x, h - padding - barH, barW, barH);
+    ctx.fillStyle = '#666';
+    ctx.fillText(Math.round(values[i]), x + barW/2, h - padding - barH - 6);
+    ctx.fillText(days[i], x + barW/2, h - 6);
+  }
+}
+
+/* ---------- Storage Export/Import ---------- */
+function exportJSON() {
+  const data = JSON.stringify(state, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `study_sessions_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportCSV() {
+  const lines = [['startISO','endISO','durationSec','isBreak']];
+  for (const s of state.sessions) lines.push([s.startISO, s.endISO, s.durationSec, s.isBreak]);
+  const csv = lines.map(r => r.map(cell=>`"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `study_sessions_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importJSONFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const obj = JSON.parse(reader.result);
+      if (obj.sessions) {
+        state.sessions = state.sessions.concat(obj.sessions);
+        saveState();
+        refreshUI();
+        alert('Imported ' + obj.sessions.length + ' sessions.');
+      } else {
+        alert('Invalid JSON file.');
+      }
+    } catch (e) {
+      alert('Failed to parse JSON: ' + e.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- Theme handling ---------- */
+function applyTheme(value) {
+  // clear all theme classes
+  document.body.className = '';
+  if (value) document.body.classList.add(value);
+  state.prefs.theme = value;
+  saveState();
+}
+
+/* ---------- UI wiring ---------- */
+startBtn.addEventListener('click', () => {
+  startTimer(false);
+});
+pauseBtn.addEventListener('click', () => {
+  pauseTimer(true);
+});
+resetBtn.addEventListener('click', () => {
+  resetTimer();
+});
+markBreakBtn.addEventListener('click', () => {
+  // toggles break mode
+  breakMode = !breakMode;
+  sessionState.textContent = breakMode ? 'Break' : 'Studying';
+  if (!inSession && !timerInterval) {
+    // start break session
+    sessionStart = new Date();
+    inSession = true;
+    startTimer();
+  }
+});
+quoteBtn.addEventListener('click', () => {
+  pickQuote();
+});
+themeSelect.addEventListener('change', (e) => {
+  applyTheme(e.target.value);
+});
+presetDuration.addEventListener('change', (e) => {
+  duration = parseInt(e.target.value, 10) || DEFAULT_DURATION;
+  remaining = duration;
+  updateDisplay();
+});
+
+downloadJSON.addEventListener('click', exportJSON);
+downloadCSV.addEventListener('click', exportCSV);
+
+importJSONBtn.addEventListener('click', ()=> importFile.click());
+importFile.addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (f) importJSONFile(f);
+});
+
+clearDataBtn.addEventListener('click', () => {
+  if (confirm('Clear all locally stored session data? This cannot be undone.')) {
+    state.sessions = [];
+    saveState();
+    refreshUI();
+    alert('Data cleared.');
+  }
+});
+
+restartCamera.addEventListener('click', async () => {
+  stopCamera();
+  await initCamera();
+});
+
+toggleDetect.addEventListener('click', () => {
+  detectionEnabled = !detectionEnabled;
+  toggleDetect.textContent = detectionEnabled ? 'Disable Detection' : 'Enable Detection';
+});
+
+presenceToggle.addEventListener('change', () => {
+  state.prefs.presenceToggle = presenceToggle.checked;
+  saveState();
+});
+
+/* ---------- Utils ---------- */
+function pickQuote() {
+  const q = quotes[Math.floor(Math.random() * quotes.length)];
+  quoteText.textContent = '"' + q + '"';
+}
+
+/* ---------- Init ---------- */
+function stopCamera() {
+  if (stream) {
+    for (const t of stream.getTracks()) t.stop();
+    stream = null;
+    cameraVideo.srcObject = null;
+  }
+  cameraStateEl.textContent = 'Stopped';
+}
+
+function restoreUIDefaults() {
+  remaining = duration;
+  updateDisplay();
+  pauseBtn.disabled = true;
+  startBtn.disabled = false;
+  sessionState.textContent = 'Ready';
+}
+
+function init() {
+  loadState();
+  restoreUIDefaults();
+  refreshUI();
+  // apply initial preset
+  presetDuration.value = String(DEFAULT_DURATION);
+  duration = parseInt(presetDuration.value,10);
+  remaining = duration;
+  updateDisplay();
+  pickQuote();
+
+  // start camera automatically (asks permission)
+  initCamera();
+
+  // autosave every 8 seconds
+  setInterval(saveState, 8000);
+}
+
+// Auto-save when navigating away
+window.addEventListener('beforeunload', () => {
+  if (inSession && currentSessionDurationSoFar > 3) {
+    maybeCloseSession(true);
+  }
+  saveState();
+});
+
+init();
+</script>
+</body>
+</html>
